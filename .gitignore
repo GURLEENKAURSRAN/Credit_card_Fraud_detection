@@ -4,3 +4,4 @@ __pycache__/
 .streamlit/
 artifacts/*.joblib
 artifacts/metrics.json
+data/creditcard.csv
