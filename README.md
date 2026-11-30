@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 
 # FraudGuard AI — Credit Card Fraud Detection Platform
 
@@ -69,3 +70,6 @@ Open your browser at `http://localhost:8501`.
 - It does not connect to a bank, card network, or payment gateway.
 - PCA features are anonymized and cannot be interpreted as ordinary customer details.
 - The model's performance depends on the supplied dataset and may not generalize to new real-world transaction streams.
+=======
+# Credit_card_Fraud_detection
+>>>>>>> ebfdb3dddae584720f26ae020009f48b54a15fce
