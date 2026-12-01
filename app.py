@@ -367,7 +367,7 @@ with st.sidebar:
             "🎯 Single Prediction",
             "📁 Batch CSV Prediction",
             "🔬 Model Performance",
-            "📖 Architecture & Viva Guide",
+            "📖 Architecture",
         ],
         index=0,
     )
@@ -400,7 +400,6 @@ with st.sidebar:
     st.markdown("---")
     st.markdown("""
     <div style="font-size:0.75rem; color:#64748b; line-height:1.4;">
-        <b>Academic Internal Viva Prototype</b><br>
         Trained on European Cardholder Benchmark (284,807 transactions). Features anonymized via PCA transformation.
     </div>
     """, unsafe_allow_html=True)
@@ -558,12 +557,7 @@ if page == "📊 Executive Overview":
             ],
         )
         st.plotly_chart(donut_fig, use_container_width=True)
-        st.markdown("""
-            <div style="font-size:0.8rem; color:#94a3b8; line-height:1.4;">
-                <b>Why this matters for viva:</b> Standard models predicting always "Legitimate" achieve 99.83% accuracy while failing 100% of frauds. This is why Precision, Recall, and PR-AUC are vital.
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown("</div>", unsafe_allow_html=True)
 
     with c2:
         st.markdown("""
@@ -795,10 +789,10 @@ elif page == "🎯 Single Prediction":
             gauge_chart = create_probability_gauge(prob, threshold)
             st.plotly_chart(gauge_chart, use_container_width=True)
 
-        # Classroom Viva Ground-Truth Verification (Hidden until after prediction)
+        # Ground-truth verification (shown only after prediction)
         if ground_truth is not None:
             st.markdown("<br>", unsafe_allow_html=True)
-            with st.expander("🎓 Ground Truth Verification (Classroom Viva Validation)", expanded=True):
+            with st.expander("Ground Truth Verification", expanded=True):
                 gt_label = "🚨 FRAUD (1)" if ground_truth == 1 else "✅ LEGITIMATE (0)"
                 match_status = (is_fraud == ground_truth)
                 status_color = "#34d399" if match_status else "#f87171"
@@ -824,7 +818,7 @@ elif page == "🎯 Single Prediction":
                         </div>
                     </div>
                     <div style="font-size:0.8rem; color:#94a3b8; margin-top:12px; line-height:1.4;">
-                        <b>Viva Note:</b> The ground truth label was kept concealed prior to inference. This proves the model independently identified the pattern from raw mathematical features without target leakage.
+                        The benchmark label was concealed before inference. The model generated its prediction from the transaction features without access to the target label.
                     </div>
                 </div>
                 """, unsafe_allow_html=True)
@@ -1178,13 +1172,13 @@ elif page == "🔬 Model Performance":
 
 
 # ==============================================================================
-# PAGE 5: 📖 ARCHITECTURE & VIVA GUIDE
+# PAGE 5: 📖 ARCHITECTURE
 # ==============================================================================
-elif page == "📖 Architecture & Viva Guide":
+elif page == "📖 Architecture":
     st.markdown("""
     <div class="fintech-hero">
-        <h1>📖 System Architecture & Viva Defense Guide</h1>
-        <p>Comprehensive technical documentation, experimental design methodology, and key viva exam explanations for college internal presentation.</p>
+        <h1>📖 System Architecture</h1>
+        <p>Technical overview of the fraud detection workflow, model design, and evaluation approach.</p>
     </div>
     """, unsafe_allow_html=True)
 
@@ -1239,30 +1233,3 @@ elif page == "📖 Architecture & Viva Guide":
             </div>
         </div>
         """, unsafe_allow_html=True)
-
-    st.markdown("<br>", unsafe_allow_html=True)
-
-    # Viva Questions Quick Reference
-    st.markdown("""
-    <div class="fintech-card">
-        <div class="fintech-card-title">🎓 Top Viva Questions & Model Defense Cheat Sheet</div>
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-top:12px; font-size:0.85rem; color:#cbd5e1;">
-            <div style="background:#0f172a; padding:12px 16px; border-radius:8px; border:1px solid rgba(255,255,255,0.06);">
-                <b style="color:#38bdf8;">Q: Which model was selected for deployment and why?</b><br>
-                <b>A:</b> Random Forest. It achieved <b>89.7% Precision</b> and <b>79.6% Recall</b> on the untouched test partition (PR-AUC 0.853), resulting in only 9 false alarms out of 56,864 legitimate transactions. Logistic Regression produced 1,378 false alarms.
-            </div>
-            <div style="background:#0f172a; padding:12px 16px; border-radius:8px; border:1px solid rgba(255,255,255,0.06);">
-                <b style="color:#38bdf8;">Q: What is the impact of changing the decision threshold?</b><br>
-                <b>A:</b> Lowering the threshold (e.g. from 0.50 to 0.30) increases Recall (catches more fraud cases) at the cost of more False Positives. Raising the threshold reduces customer friction (fewer false declines) but risks missing subtle frauds.
-            </div>
-            <div style="background:#0f172a; padding:12px 16px; border-radius:8px; border:1px solid rgba(255,255,255,0.06);">
-                <b style="color:#38bdf8;">Q: Which features had the greatest predictive power?</b><br>
-                <b>A:</b> Feature importance analysis showed components <b>V14, V4, V10, V12, and V17</b> account for over 50% of the tree split decisions, indicating these latent vectors capture key spending abnormalities.
-            </div>
-            <div style="background:#0f172a; padding:12px 16px; border-radius:8px; border:1px solid rgba(255,255,255,0.06);">
-                <b style="color:#38bdf8;">Q: What is Type I vs Type II error in this context?</b><br>
-                <b>A:</b> Type I error (False Positive) declines a legitimate cardholder's purchase. Type II error (False Negative) allows a fraudulent transaction to proceed undetected. In banking, Type II results in direct monetary chargebacks.
-            </div>
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
