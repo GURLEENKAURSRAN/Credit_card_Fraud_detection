@@ -2,6 +2,8 @@
 __pycache__/
 *.pyc
 .streamlit/
+
 artifacts/*.joblib
-artifacts/metrics.json
+!artifacts/fraud_detection_model.joblib
+
 data/creditcard.csv
