@@ -426,14 +426,35 @@ def load_baseline():
 
 @st.cache_data
 def load_metrics(metrics_path: str, modified_ns: int | None):
-    """Load test evaluation metrics from JSON."""
+    """Load and validate held-out test metrics from JSON."""
     if modified_ns is None:
         return None
     try:
         with open(metrics_path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, json.JSONDecodeError):
+            payload = json.load(f)
+    except (OSError, UnicodeError, json.JSONDecodeError):
         return None
+
+    required_metrics = ("accuracy", "precision", "recall", "f1_score", "roc_auc", "pr_auc", "confusion_matrix")
+    models = payload.get("models") if isinstance(payload, dict) else None
+    if not isinstance(models, dict) or not {"Random Forest", "Logistic Regression"}.issubset(models):
+        return None
+    for model_metrics in models.values():
+        if not isinstance(model_metrics, dict) or not all(key in model_metrics for key in required_metrics):
+            return None
+        matrix = model_metrics["confusion_matrix"]
+        if not isinstance(matrix, list) or len(matrix) != 2 or any(not isinstance(row, list) or len(row) != 2 for row in matrix):
+            return None
+        try:
+            if any(not np.isfinite(float(model_metrics[key])) for key in required_metrics[:-1]):
+                return None
+            if any(not np.isfinite(float(value)) or int(value) < 0 for row in matrix for value in row):
+                return None
+        except (TypeError, ValueError):
+            return None
+    if not isinstance(payload.get("test_rows"), int) or payload["test_rows"] <= 0:
+        return None
+    return payload
 
 
 @st.cache_data
@@ -473,7 +494,10 @@ def load_sample_batch():
 
 bundle = load_bundle()
 baseline_model = load_baseline()
-metrics_mtime_ns = METRICS_PATH.stat().st_mtime_ns if METRICS_PATH.exists() else None
+try:
+    metrics_mtime_ns = METRICS_PATH.stat().st_mtime_ns if METRICS_PATH.is_file() else None
+except OSError:
+    metrics_mtime_ns = None
 metrics = load_metrics(str(METRICS_PATH), metrics_mtime_ns)
 curve_data = load_curve_data()
 sample_cases = load_sample_cases()
@@ -1067,15 +1091,17 @@ elif page == "📁 Batch CSV Prediction":
 # PAGE 4: 🔬 MODEL PERFORMANCE & ANALYTICS
 # ==============================================================================
 elif page == "🔬 Model Performance":
-    st.markdown("""
+    held_out_label = f"{metrics['test_rows']:,}" if metrics else "held-out"
+    st.markdown(f"""
     <div class="fintech-hero">
         <h1>🔬 Model Performance & Analytics</h1>
-        <p>Comprehensive evaluation metrics computed strictly on the untouched 20% held-out test partition (56,962 transactions). Compare production Random Forest against the Logistic Regression baseline.</p>
+        <p>Evaluation metrics computed on the untouched 20% held-out test partition ({held_out_label} transactions). Compare Random Forest against the Logistic Regression baseline.</p>
     </div>
     """, unsafe_allow_html=True)
 
     if not metrics:
-        st.warning("Metrics file `artifacts/metrics.json` not found. Please train models first.")
+        st.warning("Held-out evaluation metrics are unavailable or invalid.")
+        st.markdown("Run `python train_model.py` from the project folder after placing `creditcard.csv` in `data/`, then refresh this page.")
     else:
         models_data = metrics.get("models", {})
         model_names = list(models_data.keys())
@@ -1088,22 +1114,26 @@ elif page == "🔬 Model Performance":
                 model_names,
                 index=model_names.index("Random Forest") if "Random Forest" in model_names else 0,
             )
+        m_stats = models_data[selected_model_name]
         with col_m_note:
+            test_rows = metrics["test_rows"]
+            selected_cm = m_stats["confusion_matrix"]
+            test_frauds = int(selected_cm[1][0]) + int(selected_cm[1][1])
             st.markdown(f"""
             <div style="font-size:0.85rem; color:#94a3b8; padding-top:25px;">
-                <b>Evaluation Baseline:</b> 56,962 held-out test samples • 98 true fraud incidents • Stratified partition
+                <b>Evaluation Baseline:</b> {test_rows:,} untouched held-out test samples • {test_frauds:,} fraud incidents • Stratified partition
             </div>
             """, unsafe_allow_html=True)
 
-        m_stats = models_data[selected_model_name]
-
         # Primary Metric Cards
-        p1, p2, p3, p4, p5 = st.columns(5)
-        p1.metric("Precision", f"{m_stats['precision']:.3f}", help="Of transactions flagged as fraud, how many were truly fraud?")
-        p2.metric("Recall", f"{m_stats['recall']:.3f}", help="Of all actual frauds in the test set, what fraction did we detect?")
-        p3.metric("F1-Score", f"{m_stats['f1_score']:.3f}", help="Harmonic mean of precision and recall.")
-        p4.metric("ROC-AUC", f"{m_stats['roc_auc']:.3f}", help="Area under the Receiver Operating Characteristic curve.")
-        p5.metric("PR-AUC", f"{m_stats['pr_auc']:.3f}", help="Area under the Precision-Recall curve (critical for imbalanced data).")
+        p1, p2, p3 = st.columns(3)
+        p1.metric("Accuracy", f"{m_stats['accuracy']:.3f}", help="Share of test transactions classified correctly.")
+        p2.metric("Precision", f"{m_stats['precision']:.3f}", help="Of transactions flagged as fraud, how many were truly fraud?")
+        p3.metric("Recall", f"{m_stats['recall']:.3f}", help="Of all actual frauds in the test set, what fraction did we detect?")
+        p4, p5, p6 = st.columns(3)
+        p4.metric("F1-Score", f"{m_stats['f1_score']:.3f}", help="Harmonic mean of precision and recall.")
+        p5.metric("ROC-AUC", f"{m_stats['roc_auc']:.3f}", help="Area under the Receiver Operating Characteristic curve.")
+        p6.metric("PR-AUC", f"{m_stats['pr_auc']:.3f}", help="Average precision, area under the precision-recall curve.")
 
         st.markdown("<br>", unsafe_allow_html=True)
 
@@ -1111,51 +1141,36 @@ elif page == "🔬 Model Performance":
         c_left, c_right = st.columns([1, 1.2])
 
         with c_left:
-            st.markdown("""
+            st.markdown(f"""
             <div class="fintech-card">
-                <div class="fintech-card-title">🧮 Test Confusion Matrix</div>
-                <div class="fintech-card-subtitle">Actual vs Predicted on 56,962 untouched test transactions</div>
+                <div class="fintech-card-title">🧮 Test Confusion Matrix Comparison</div>
+                <div class="fintech-card-subtitle">Both models • {test_rows:,} untouched held-out test transactions</div>
             """, unsafe_allow_html=True)
 
-            cm = np.array(m_stats["confusion_matrix"])
-            tp = m_stats.get("true_positives", int(cm[1, 1]))
-            fp = m_stats.get("false_positives", int(cm[0, 1]))
-            tn = m_stats.get("true_negatives", int(cm[0, 0]))
-            fn = m_stats.get("false_negatives", int(cm[1, 0]))
-
-            # Heatmap figure
-            cm_fig = go.Figure(
-                data=go.Heatmap(
+            for model_name in ("Random Forest", "Logistic Regression"):
+                cm = np.asarray(models_data[model_name]["confusion_matrix"], dtype=int)
+                cm_fig = go.Figure(data=go.Heatmap(
                     z=cm,
-                    x=["Predicted Legitimate (0)", "Predicted Fraud (1)"],
-                    y=["Actual Legitimate (0)", "Actual Fraud (1)"],
-                    text=[
-                        [f"TN: {tn:,}", f"FP: {fp:,}"],
-                        [f"FN: {fn:,}", f"TP: {tp:,}"],
-                    ],
+                    x=["Predicted Legitimate", "Predicted Fraud"],
+                    y=["Actual Legitimate", "Actual Fraud"],
+                    text=[[f"{value:,}" for value in row] for row in cm],
                     texttemplate="%{text}",
-                    textfont={"size": 14, "color": "#f8fafc"},
+                    textfont={"size": 13, "color": "#f8fafc"},
                     colorscale="Blues",
                     showscale=False,
+                ))
+                cm_fig.update_layout(
+                    title=dict(text=model_name, x=0.03, font=dict(size=14, color="#e2e8f0")),
+                    height=235,
+                    margin=dict(l=10, r=10, t=40, b=10),
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="rgba(0,0,0,0)",
+                    font=dict(color="#94a3b8", family="Plus Jakarta Sans"),
+                    xaxis=dict(side="bottom"),
                 )
-            )
-            cm_fig.update_layout(
-                height=300,
-                margin=dict(l=10, r=10, t=10, b=10),
-                paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="rgba(0,0,0,0)",
-                font=dict(color="#94a3b8", family="Plus Jakarta Sans"),
-            )
-            st.plotly_chart(cm_fig, use_container_width=True)
+                st.plotly_chart(cm_fig, use_container_width=True)
 
-            st.markdown(f"""
-            <div style="display:flex; justify-content:space-between; font-size:0.8rem; color:#94a3b8; border-top:1px solid rgba(255,255,255,0.08); padding-top:10px;">
-                <div>True Positives: <b style="color:#34d399;">{tp}</b></div>
-                <div>False Negatives (Missed): <b style="color:#f87171;">{fn}</b></div>
-                <div>False Alarms (FP): <b style="color:#fbbf24;">{fp}</b></div>
-            </div>
-            </div>
-            """, unsafe_allow_html=True)
+            st.markdown("</div>", unsafe_allow_html=True)
 
         with c_right:
             st.markdown("""
@@ -1205,14 +1220,25 @@ elif page == "🔬 Model Performance":
             """, unsafe_allow_html=True)
 
             roc_fig = go.Figure()
-            if curve_data and "curves" in curve_data:
-                for mname, cinfo in curve_data["curves"].items():
+            curves = curve_data.get("curves", {}) if isinstance(curve_data, dict) else {}
+            curve_model_names = ("Random Forest", "Logistic Regression")
+            curve_data_available = isinstance(curves, dict) and all(
+                isinstance(curves.get(mname), dict)
+                and isinstance(curves[mname].get("roc"), dict)
+                and all(key in curves[mname]["roc"] for key in ("fpr", "tpr"))
+                and isinstance(curves[mname].get("pr"), dict)
+                and all(key in curves[mname]["pr"] for key in ("recall", "precision"))
+                for mname in curve_model_names
+            )
+            if curve_data_available:
+                for mname in curve_model_names:
+                    cinfo = curves[mname]
                     color = "#0ea5e9" if mname == "Random Forest" else "#a855f7"
                     roc_fig.add_trace(go.Scatter(
                         x=cinfo["roc"]["fpr"],
                         y=cinfo["roc"]["tpr"],
                         mode="lines",
-                        name=f"{mname} (AUC = {models_data.get(mname, {}).get('roc_auc', 0.95):.3f})",
+                        name=f"{mname} (AUC = {models_data[mname]['roc_auc']:.3f})",
                         line=dict(color=color, width=2.5),
                     ))
             # Diagonal chance baseline
@@ -1233,6 +1259,8 @@ elif page == "🔬 Model Performance":
                 font=dict(color="#94a3b8"),
             )
             st.plotly_chart(roc_fig, use_container_width=True)
+            if not curve_data_available:
+                st.info("ROC curve data is unavailable. Run `python train_model.py` to regenerate it.")
             st.markdown("</div>", unsafe_allow_html=True)
 
         with curve_c2:
@@ -1243,14 +1271,15 @@ elif page == "🔬 Model Performance":
             """, unsafe_allow_html=True)
 
             pr_fig = go.Figure()
-            if curve_data and "curves" in curve_data:
-                for mname, cinfo in curve_data["curves"].items():
+            if curve_data_available:
+                for mname in curve_model_names:
+                    cinfo = curves[mname]
                     color = "#10b981" if mname == "Random Forest" else "#f59e0b"
                     pr_fig.add_trace(go.Scatter(
                         x=cinfo["pr"]["recall"],
                         y=cinfo["pr"]["precision"],
                         mode="lines",
-                        name=f"{mname} (PR-AUC = {models_data.get(mname, {}).get('pr_auc', 0.85):.3f})",
+                        name=f"{mname} (PR-AUC = {models_data[mname]['pr_auc']:.3f})",
                         line=dict(color=color, width=2.5),
                     ))
             pr_fig.update_layout(
@@ -1264,6 +1293,8 @@ elif page == "🔬 Model Performance":
                 font=dict(color="#94a3b8"),
             )
             st.plotly_chart(pr_fig, use_container_width=True)
+            if not curve_data_available:
+                st.info("Precision-recall curve data is unavailable. Run `python train_model.py` to regenerate it.")
             st.markdown("</div>", unsafe_allow_html=True)
 
         # Direct Model Comparison Table
