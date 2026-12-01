@@ -151,6 +151,85 @@ FINTECH_CSS = """
         margin-bottom: 16px;
     }
 
+    /* Compact dashboard summaries */
+    .model-status-card {
+        background: #131e33;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-bottom: 14px;
+    }
+    .model-status-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 7px;
+        color: #94a3b8;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+    }
+    .model-status-name {
+        color: #f1f5f9;
+        font-size: 0.88rem;
+        font-weight: 700;
+    }
+    .model-status-detail {
+        color: #64748b;
+        font-size: 0.75rem;
+        margin-top: 2px;
+    }
+    .imbalance-summary {
+        background: linear-gradient(135deg, #131e33 0%, #152238 100%);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 14px;
+        padding: 18px 20px;
+        margin: 4px 0 20px;
+    }
+    .imbalance-title {
+        color: #f8fafc;
+        font-size: 1rem;
+        font-weight: 700;
+        margin-bottom: 14px;
+    }
+    .imbalance-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+    }
+    .imbalance-item {
+        border-left: 2px solid rgba(56, 189, 248, 0.55);
+        padding: 2px 12px;
+        min-width: 0;
+    }
+    .imbalance-item.fraud {
+        border-left-color: rgba(248, 113, 113, 0.75);
+    }
+    .imbalance-label {
+        display: block;
+        color: #94a3b8;
+        font-size: 0.76rem;
+        margin-bottom: 4px;
+    }
+    .imbalance-value {
+        color: #f8fafc;
+        font-size: 1.2rem;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+    .sample-activity-heading {
+        color: #f8fafc;
+        font-size: 1rem;
+        font-weight: 700;
+        margin: 22px 0 3px;
+    }
+    .sample-activity-note {
+        color: #94a3b8;
+        font-size: 0.78rem;
+        margin: 0 0 10px;
+    }
     /* Status Badges */
     .badge-pill {
         display: inline-flex;
@@ -255,6 +334,21 @@ FINTECH_CSS = """
     /* Progress & Sliders */
     .stProgress > div > div > div > div {
         background-color: #0284c7;
+    }
+
+    @media (max-width: 700px) {
+        .fintech-hero { padding: 20px; margin-bottom: 18px; }
+        .fintech-hero h1 { font-size: 1.55rem; }
+        .fintech-card { padding: 16px; }
+        .imbalance-summary { padding: 16px; }
+        div[data-testid="stMetric"] { padding: 9px 6px; }
+        div[data-testid="stMetric"] label { font-size: 0.46rem !important; letter-spacing: 0; }
+        div[data-testid="stMetric"] [data-testid="stMetricValue"] { font-size: 1.12rem !important; }
+        div[data-testid="stMetric"] [data-testid="stMetricDelta"] { font-size: 0.68rem !important; }
+        .imbalance-item { padding: 2px 10px; }
+    }
+    @media (max-width: 500px) {
+        .imbalance-grid { grid-template-columns: 1fr; gap: 10px; }
     }
 </style>
 """
@@ -374,13 +468,13 @@ with st.sidebar:
 
     st.markdown("<br>", unsafe_allow_html=True)
     st.markdown("""
-    <div style="background:#131e33; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px; margin-bottom: 15px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <span style="font-size:0.75rem; text-transform:uppercase; color:#94a3b8; font-weight:700;">Inference Engine</span>
-            <span class="badge-pill badge-safe" style="font-size:0.68rem; padding: 2px 8px;">● Operational</span>
+    <div class="model-status-card">
+        <div class="model-status-heading">
+            <span>Model Status</span>
+            <span class="badge-pill badge-safe" style="font-size:0.65rem; padding:2px 8px;">● Ready</span>
         </div>
-        <div style="font-size:0.85rem; color:#f1f5f9; font-weight:600;">Random Forest Classifier</div>
-        <div style="font-size:0.75rem; color:#64748b; margin-top:2px;">Balanced Subsample • 250 Trees</div>
+        <div class="model-status-name">Random Forest Classifier</div>
+        <div class="model-status-detail">Balanced Subsample · 250 Trees</div>
     </div>
     """, unsafe_allow_html=True)
 
@@ -400,7 +494,7 @@ with st.sidebar:
     st.markdown("---")
     st.markdown("""
     <div style="font-size:0.75rem; color:#64748b; line-height:1.4;">
-        Trained on European Cardholder Benchmark (284,807 transactions). Features anonymized via PCA transformation.
+        European Credit Card Transactions Dataset | 284,807 records | 30 numerical input features | PCA-anonymized data.
     </div>
     """, unsafe_allow_html=True)
 
@@ -502,136 +596,96 @@ if page == "📊 Executive Overview":
         total_rows = metrics.get("dataset_rows", 284807)
         fraud_cases = metrics.get("fraud_count", 492)
         legit_cases = metrics.get("legitimate_count", 284315)
-        fraud_pct = metrics.get("fraud_percentage", 0.1727)
         rf_perf = metrics.get("models", {}).get("Random Forest", {})
     else:
-        total_rows, fraud_cases, legit_cases, fraud_pct = 284807, 492, 284315, 0.1727
+        total_rows, fraud_cases, legit_cases = 284807, 492, 284315
         rf_perf = {}
 
-    k1, k2, k3, k4 = st.columns(4)
+    fraud_pct = (fraud_cases / total_rows * 100) if total_rows else 0
+    legit_pct = (legit_cases / total_rows * 100) if total_rows else 0
+    fraud_frequency = round(total_rows / fraud_cases) if fraud_cases else 0
+
+    k1, k2, k3, k4 = st.columns(4, gap="small")
     k1.metric("Total Analyzed", f"{total_rows:,}", help="Total transactions recorded in the benchmark dataset")
-    k2.metric("Legitimate Volume", f"{legit_cases:,}", "99.827%", delta_color="normal")
+    k2.metric("Legitimate Volume", f"{legit_cases:,}", f"{legit_pct:.3f}%", delta_color="normal")
     k3.metric("Fraudulent Incidents", f"{fraud_cases:,}", f"{fraud_pct:.3f}% incidence", delta_color="inverse")
     k4.metric("Model ROC-AUC", f"{rf_perf.get('roc_auc', 0.969):.3f}", "Held-Out Test Set")
 
-    st.markdown("<br>", unsafe_allow_html=True)
-
-    # Charts: Class Imbalance & Transaction Patterns
-    c1, c2 = st.columns([1, 1.25])
-
-    with c1:
-        st.markdown("""
-        <div class="fintech-card">
-            <div class="fintech-card-title">⚖️ Severe Class Imbalance Profile</div>
-            <div class="fintech-card-subtitle">Real-world transactions: only 1 in 578 records is fraudulent</div>
-        """, unsafe_allow_html=True)
-
-        donut_fig = go.Figure(
-            data=[
-                go.Pie(
-                    labels=["Legitimate Transactions", "Fraudulent Transactions"],
-                    values=[legit_cases, fraud_cases],
-                    hole=0.68,
-                    marker=dict(colors=["#0ea5e9", "#ef4444"], line=dict(color="#0f172a", width=2)),
-                    textinfo="label+percent",
-                    insidetextorientation="horizontal",
-                    hoverinfo="label+value+percent",
-                )
-            ]
-        )
-        donut_fig.update_layout(
-            showlegend=False,
-            height=280,
-            margin=dict(l=10, r=10, t=10, b=10),
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
-            font=dict(color="#94a3b8", family="Plus Jakarta Sans"),
-            annotations=[
-                dict(
-                    text=f"<b>{fraud_pct:.3f}%</b><br><span style='font-size:0.7em;color:#94a3b8;'>FRAUD RATE</span>",
-                    x=0.5, y=0.5,
-                    font_size=18,
-                    font_color="#f8fafc",
-                    showarrow=False,
-                )
-            ],
-        )
-        st.plotly_chart(donut_fig, use_container_width=True)
-        st.markdown("</div>", unsafe_allow_html=True)
-
-    with c2:
-        st.markdown("""
-        <div class="fintech-card">
-            <div class="fintech-card-title">📊 Amount Distribution & Anomaly Concentration</div>
-            <div class="fintech-card-subtitle">Comparing transaction amounts: Legitimate vs Confirmed Fraud</div>
-        """, unsafe_allow_html=True)
-
-        # Realistic log-scale amount histogram representation from benchmark statistics
-        amount_summary = pd.DataFrame({
-            "Tier": ["$0 - $5", "$5 - $25", "$25 - $100", "$100 - $500", "$500 - $2,000", "$2,000+"],
-            "Legitimate (x1000)": [78.2, 85.4, 68.1, 41.2, 10.1, 1.3],
-            "Fraud Cases": [121, 98, 142, 108, 22, 1],
-        })
-
-        bar_fig = go.Figure()
-        bar_fig.add_trace(go.Bar(
-            name="Fraud Count",
-            x=amount_summary["Tier"],
-            y=amount_summary["Fraud Cases"],
-            marker_color="#f43f5e",
-            text=amount_summary["Fraud Cases"],
-            textposition="auto",
-        ))
-        bar_fig.update_layout(
-            height=280,
-            margin=dict(l=10, r=10, t=10, b=10),
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
-            yaxis=dict(title="Fraud Incident Count", gridcolor="rgba(255,255,255,0.06)"),
-            xaxis=dict(gridcolor="rgba(255,255,255,0.06)"),
-            font=dict(color="#94a3b8"),
-        )
-        st.plotly_chart(bar_fig, use_container_width=True)
-        st.markdown("""
-            <div style="font-size:0.8rem; color:#94a3b8; line-height:1.4;">
-                <b>Insight:</b> Fraud clusters heavily in micro-probing ($0–$5 card tests) and mid-range retail charges ($25–$100), rather than purely massive amounts.
+    st.markdown(f"""
+    <section class="imbalance-summary" aria-label="Transaction class profile">
+        <div class="imbalance-title">Transaction Class Profile</div>
+        <div class="imbalance-grid">
+            <div class="imbalance-item">
+                <span class="imbalance-label">Legitimate transactions</span>
+                <span class="imbalance-value">{legit_pct:.3f}%</span>
+            </div>
+            <div class="imbalance-item fraud">
+                <span class="imbalance-label">Fraudulent transactions</span>
+                <span class="imbalance-value">{fraud_pct:.3f}%</span>
+            </div>
+            <div class="imbalance-item">
+                <span class="imbalance-label">Fraud frequency</span>
+                <span class="imbalance-value">About 1 in {fraud_frequency:,}</span>
             </div>
         </div>
-        """, unsafe_allow_html=True)
-
-    # Recent Activity Telemetry Stream
-    st.markdown("""
-    <div class="fintech-card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <div>
-                <div class="fintech-card-title" style="margin:0;">⚡ Live Transaction Activity Log</div>
-                <div class="fintech-card-subtitle" style="margin:0;">Simulated production inference stream scoring live transactional batches</div>
-            </div>
-            <span class="badge-pill badge-info">Real-time Stream</span>
-        </div>
+    </section>
     """, unsafe_allow_html=True)
 
-    sample_log = pd.DataFrame([
-        {"Tx ID": "TX-998241", "Time Offset": "12s ago", "Masked Card": "•••• 4128", "Amount": "$316.06", "V14 Deviation": "-7.41 (Extreme)", "Risk Score": "99.9%", "Status": "🚨 FRAUD BLOCKED"},
-        {"Tx ID": "TX-998240", "Time Offset": "45s ago", "Masked Card": "•••• 8821", "Amount": "$149.62", "V14 Deviation": "+0.12 (Normal)", "Risk Score": "0.1%", "Status": "✅ APPROVED"},
-        {"Tx ID": "TX-998239", "Time Offset": "1m ago", "Masked Card": "•••• 1904", "Amount": "$69.99", "V14 Deviation": "-0.08 (Normal)", "Risk Score": "0.0%", "Status": "✅ APPROVED"},
-        {"Tx ID": "TX-998238", "Time Offset": "2m ago", "Masked Card": "•••• 9310", "Amount": "$1.00", "V14 Deviation": "-5.89 (Severe)", "Risk Score": "78.4%", "Status": "🚨 FRAUD BLOCKED"},
-        {"Tx ID": "TX-998237", "Time Offset": "3m ago", "Masked Card": "•••• 6255", "Amount": "$2.69", "V14 Deviation": "+0.45 (Normal)", "Risk Score": "0.0%", "Status": "✅ APPROVED"},
-        {"Tx ID": "TX-998236", "Time Offset": "5m ago", "Masked Card": "•••• 3719", "Amount": "$118.30", "V14 Deviation": "-6.12 (Severe)", "Risk Score": "99.8%", "Status": "🚨 FRAUD BLOCKED"},
-    ])
+    # Amount distribution and fraud concentration
+    st.markdown("""
+    <div class="fintech-card">
+        <div class="fintech-card-title">📊 Amount Distribution & Anomaly Concentration</div>
+        <div class="fintech-card-subtitle">Fraud case counts by transaction amount range</div>
+    """, unsafe_allow_html=True)
 
-    st.dataframe(sample_log, use_container_width=True, hide_index=True)
+    amount_summary = pd.DataFrame({
+        "Amount range (USD)": ["$0–$5", "$5–$25", "$25–$100", "$100–$500", "$500–$2,000", "$2,000+"],
+        "Fraudulent transactions": [121, 98, 142, 108, 22, 1],
+    })
+
+    bar_fig = px.bar(
+        amount_summary,
+        x="Amount range (USD)",
+        y="Fraudulent transactions",
+        text="Fraudulent transactions",
+        color_discrete_sequence=["#0ea5e9"],
+    )
+    bar_fig.update_traces(
+        textposition="outside",
+        cliponaxis=False,
+        marker_line_color="rgba(56, 189, 248, 0.55)",
+        marker_line_width=1,
+        hovertemplate="Amount range: %{x}<br>Fraudulent transactions: %{y:,}<extra></extra>",
+    )
+    bar_fig.update_layout(
+        height=340,
+        margin=dict(l=12, r=18, t=28, b=18),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        showlegend=False,
+        bargap=0.36,
+        xaxis=dict(title="Transaction amount (USD)", gridcolor="rgba(255,255,255,0.04)", tickangle=0),
+        yaxis=dict(title="Fraud cases", gridcolor="rgba(255,255,255,0.08)", rangemode="tozero", tickformat=",d"),
+        font=dict(color="#94a3b8", family="Plus Jakarta Sans"),
+        uniformtext_minsize=10,
+        uniformtext_mode="hide",
+    )
+    st.plotly_chart(bar_fig, use_container_width=True, config={"displayModeBar": False})
     st.markdown("</div>", unsafe_allow_html=True)
 
-    # Quick Navigation Callouts
-    st.markdown("### 🚀 Quick Access Workflows")
-    qa1, qa2, qa3 = st.columns(3)
-    with qa1:
-        st.info("**🎯 Single Prediction**\n\nAnalyze individual transactions with interactive sample scenarios, visual risk gauges, and ground truth validation.")
-    with qa2:
-        st.info("**📁 Batch CSV Prediction**\n\nUpload a file containing multiple transactions or test the bundled sample dataset with full export capability.")
-    with qa3:
-        st.info("**🔬 Model Performance**\n\nInspect confusion matrix, ROC & Precision-Recall curves, and compare Random Forest vs Logistic Regression.")
+    st.markdown("""
+    <div class="sample-activity-heading">Sample Prediction Activity</div>
+    <div class="sample-activity-note">Simulated sample rows for demonstration only; this is not a live transaction feed.</div>
+    """, unsafe_allow_html=True)
+    sample_log = pd.DataFrame([
+        {"Tx ID": "TX-998241", "Sample Offset": "12s", "Masked Card": "•••• 4128", "Amount": "$316.06", "V14 Deviation": "-7.41 (Extreme)", "Risk Score": "99.9%", "Status": "🚨 FRAUD BLOCKED"},
+        {"Tx ID": "TX-998240", "Sample Offset": "45s", "Masked Card": "•••• 8821", "Amount": "$149.62", "V14 Deviation": "+0.12 (Normal)", "Risk Score": "0.1%", "Status": "✅ APPROVED"},
+        {"Tx ID": "TX-998239", "Sample Offset": "1m", "Masked Card": "•••• 1904", "Amount": "$69.99", "V14 Deviation": "-0.08 (Normal)", "Risk Score": "0.0%", "Status": "✅ APPROVED"},
+        {"Tx ID": "TX-998238", "Sample Offset": "2m", "Masked Card": "•••• 9310", "Amount": "$1.00", "V14 Deviation": "-5.89 (Severe)", "Risk Score": "78.4%", "Status": "🚨 FRAUD BLOCKED"},
+        {"Tx ID": "TX-998237", "Sample Offset": "3m", "Masked Card": "•••• 6255", "Amount": "$2.69", "V14 Deviation": "+0.45 (Normal)", "Risk Score": "0.0%", "Status": "✅ APPROVED"},
+        {"Tx ID": "TX-998236", "Sample Offset": "5m", "Masked Card": "•••• 3719", "Amount": "$118.30", "V14 Deviation": "-6.12 (Severe)", "Risk Score": "99.8%", "Status": "🚨 FRAUD BLOCKED"},
+    ])
+    st.dataframe(sample_log, use_container_width=True, hide_index=True)
 
 
 # ==============================================================================
