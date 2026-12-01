@@ -230,6 +230,48 @@ FINTECH_CSS = """
         font-size: 0.78rem;
         margin: 0 0 10px;
     }
+    .executive-metric-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        margin: 0 0 20px;
+    }
+    .executive-metric-card {
+        display: flex;
+        min-width: 0;
+        min-height: 112px;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 15px 17px;
+        background: #152238;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 14px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+    }
+    .executive-metric-label {
+        color: #94a3b8;
+        font-size: 0.74rem;
+        font-weight: 700;
+        letter-spacing: 0.045em;
+        line-height: 1.3;
+        text-transform: uppercase;
+    }
+    .executive-metric-value {
+        color: #f1f5f9;
+        font-size: 1.55rem;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        line-height: 1.15;
+        margin-top: 6px;
+    }
+    .executive-metric-meta {
+        color: #38bdf8;
+        font-size: 0.76rem;
+        font-weight: 600;
+        line-height: 1.25;
+        margin-top: 6px;
+    }
+    .executive-metric-meta.fraud { color: #f87171; }
     /* Status Badges */
     .badge-pill {
         display: inline-flex;
@@ -341,10 +383,11 @@ FINTECH_CSS = """
         .fintech-hero h1 { font-size: 1.55rem; }
         .fintech-card { padding: 16px; }
         .imbalance-summary { padding: 16px; }
-        div[data-testid="stMetric"] { padding: 9px 6px; }
-        div[data-testid="stMetric"] label { font-size: 0.46rem !important; letter-spacing: 0; }
-        div[data-testid="stMetric"] [data-testid="stMetricValue"] { font-size: 1.12rem !important; }
-        div[data-testid="stMetric"] [data-testid="stMetricDelta"] { font-size: 0.68rem !important; }
+        .executive-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .executive-metric-card { min-height: 104px; padding: 12px 13px; }
+        .executive-metric-label { font-size: 0.68rem; letter-spacing: 0.025em; }
+        .executive-metric-value { font-size: 1.32rem; }
+        .executive-metric-meta { font-size: 0.7rem; }
         .imbalance-item { padding: 2px 10px; }
     }
     @media (max-width: 500px) {
@@ -382,15 +425,15 @@ def load_baseline():
 
 
 @st.cache_data
-def load_metrics():
+def load_metrics(metrics_path: str, modified_ns: int | None):
     """Load test evaluation metrics from JSON."""
-    if METRICS_PATH.exists():
-        try:
-            with open(METRICS_PATH, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            return None
-    return None
+    if modified_ns is None:
+        return None
+    try:
+        with open(metrics_path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return None
 
 
 @st.cache_data
@@ -430,7 +473,8 @@ def load_sample_batch():
 
 bundle = load_bundle()
 baseline_model = load_baseline()
-metrics = load_metrics()
+metrics_mtime_ns = METRICS_PATH.stat().st_mtime_ns if METRICS_PATH.exists() else None
+metrics = load_metrics(str(METRICS_PATH), metrics_mtime_ns)
 curve_data = load_curve_data()
 sample_cases = load_sample_cases()
 sample_batch_df = load_sample_batch()
@@ -605,11 +649,30 @@ if page == "📊 Executive Overview":
     legit_pct = (legit_cases / total_rows * 100) if total_rows else 0
     fraud_frequency = round(total_rows / fraud_cases) if fraud_cases else 0
 
-    k1, k2, k3, k4 = st.columns(4, gap="small")
-    k1.metric("Total Analyzed", f"{total_rows:,}", help="Total transactions recorded in the benchmark dataset")
-    k2.metric("Legitimate Volume", f"{legit_cases:,}", f"{legit_pct:.3f}%", delta_color="normal")
-    k3.metric("Fraudulent Incidents", f"{fraud_cases:,}", f"{fraud_pct:.3f}% incidence", delta_color="inverse")
-    k4.metric("Model ROC-AUC", f"{rf_perf.get('roc_auc', 0.969):.3f}", "Held-Out Test Set")
+    st.markdown(f"""
+    <div class="executive-metric-grid" aria-label="Executive overview key metrics">
+        <article class="executive-metric-card">
+            <div class="executive-metric-label">Total Analyzed</div>
+            <div class="executive-metric-value">{total_rows:,}</div>
+            <div class="executive-metric-meta">Dataset records</div>
+        </article>
+        <article class="executive-metric-card">
+            <div class="executive-metric-label">Legitimate Volume</div>
+            <div class="executive-metric-value">{legit_cases:,}</div>
+            <div class="executive-metric-meta">{legit_pct:.3f}% of transactions</div>
+        </article>
+        <article class="executive-metric-card">
+            <div class="executive-metric-label">Fraudulent Incidents</div>
+            <div class="executive-metric-value">{fraud_cases:,}</div>
+            <div class="executive-metric-meta fraud">{fraud_pct:.3f}% incidence</div>
+        </article>
+        <article class="executive-metric-card">
+            <div class="executive-metric-label">Model ROC-AUC</div>
+            <div class="executive-metric-value">{rf_perf.get('roc_auc', 0.969):.3f}</div>
+            <div class="executive-metric-meta">Held-Out Test Set</div>
+        </article>
+    </div>
+    """, unsafe_allow_html=True)
 
     st.markdown(f"""
     <section class="imbalance-summary" aria-label="Transaction class profile">
